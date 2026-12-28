@@ -2221,9 +2221,23 @@ async function downloadBackup(){if(!window.claude||!window.claude.use){try{const
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('Backup file saved',name)}catch(e){if(!(e&&e.name==='AbortError'))toast('Backup file not saved','Please try again.')}return}
   try{const dl=await claude.use('downloads');if(!dl){toast('Download isn\'t available here','Open the app in a browser to save a backup file.');return}
   const d=new Date(),name=`espanol-d10-backup-${today()}.json`;await dl.save({filename:name,data:JSON.stringify({app:'espanol-d10',saved:d.toISOString(),progress:coreOf(S)},null,1)});toast('Backup file saved',name)}catch(e){if(e&&e.code!=='declined')toast('Backup file not saved',e&&e.code==='host_unavailable'?'This app can\'t save files. Open it in a browser to download.':'Please try again.')}}
+/* copy & paste progress between the Claude app and the offline app */
+const OFFLINE=()=>!window.claude||!window.claude.use;
+async function copyProgress(){const txt='ESD10:'+JSON.stringify({app:'espanol-d10',saved:new Date().toISOString(),from:OFFLINE()?'offline':'claude',progress:coreOf(S)});
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){}
+  if(!ok){try{const t=document.createElement('textarea');t.value=txt;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.focus();t.select();ok=document.execCommand('copy');t.remove()}catch(e){}}
+  if(ok){S.lastExport=Date.now();S.lastExportXp=S.xp;save();toast('Progress copied',OFFLINE()?'Open the Claude version, go to Progress → Backups and restore, and tap Paste progress.':'Open the offline app, go to Progress → Backups and restore, and tap Paste progress.');renderAll()}
+  else{openSheet('Copy this text',`<p class="note">Copying was blocked here. Select all of this text, copy it, and paste it in the other app.</p><textarea style="width:100%;height:160px" readonly>${esc(txt)}</textarea>`)}}
+function pasteProgress(){openSheet('Paste progress',`<p class="note">Paste the progress you copied from the ${OFFLINE()?'Claude':'offline'} app. It merges with what's here: nothing is deleted, and the further-along copy wins for each item.</p>
+  <textarea id="pastebox" style="width:100%;height:130px;font-size:14px" placeholder="Press and hold here, then Paste"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-act="pastego">Merge progress</button><button class="btn ghost" data-act="pasteclip">Paste from clipboard</button></div>`)}
+function pasteGo(txt){txt=String(txt||'').trim();if(txt.startsWith('ESD10:'))txt=txt.slice(6);let o=null;try{o=JSON.parse(txt)}catch(e){}
+  if(!o){toast('That text could not be read','Copy your progress again in the other app, then paste it here.');return}closeSheet();restoreFrom(o,'Progress from the '+(o.from==='offline'?'offline app':'Claude app'));if(o.from==='claude'&&OFFLINE()){S.lastExportXp=S.xp;save();renderAll()}}
+function syncCardHTML(){if(!OFFLINE())return'';const gain=(S.xp||0)-(S.lastExportXp||0);if(gain<20)return'';
+  return `<div class="card" style="padding:12px 14px;border-left:4px solid #ffd60a"><b>${gain} points not in your Claude app yet</b><p class="note" style="margin:4px 0 8px">When you're back online, copy your progress here and paste it in the Claude version (Progress → Backups and restore).</p><button class="btn small" data-act="copyprog">Copy my progress</button></div>`}
 function restoreFrom(obj,label){try{const r=obj&&obj.progress?obj.progress:obj;if(!r||typeof r!=='object'||!('xp' in r))throw 0;const before=richness(S);S=Object.assign(blank(),mergeS(S,r));save();renderAll();toast('Restored',`${label}: merged with your current progress. Nothing was removed.${richness(S)>before?'':' (You already had everything in it.)'}`)}catch(e){toast('That backup could not be read','Choose a backup file from this app.')}}
 async function backupsSheet(){const bs=await listBackups();const loc=Object.keys(localStorage).filter(x=>x.startsWith(KEY+'.day.')).sort().reverse();
   openSheet('Backups',`${!window.claude?'<p class="note"><b>Offline edition.</b> Progress saves on this phone. To move it to or from the Claude version: Download backup file here, then Restore from file there (or the other way). Restoring merges and never deletes anything.</p>':''}<p class="note">Your progress saves automatically: on this phone, to your account, and once a day as a backup in your account (kept 30 days). Restoring merges a backup into your current progress; it never deletes anything.</p>
+   <p class="slab">Move progress between the Claude app and the offline app</p><div class="fbact" style="margin:6px 0 12px"><button class="btn" data-act="copyprog">Copy my progress</button><button class="btn tint" data-act="pasteprog">Paste progress</button></div>
    <div class="fbact" style="margin:10px 0"><button class="btn" data-act="dlbackup">Download backup file</button><label class="btn ghost" style="display:inline-flex;align-items:center">Restore from file<input type="file" id="bkfile" accept=".json,application/json" hidden></label></div>
    <p class="slab">Daily backups in your account</p>${bs.length?bs.map(b=>{let x={};try{x=JSON.parse(b.json)}catch(e){}return`<button class="row-link" data-restore="db:${esc(b.id)}"><span class="rt"><b>${esc(b.id)}</b><span>${x.xp||0} points · ${Object.keys(x.srs||{}).length} words practiced · Level ${((x.walk||{}).lvl||0)+1}</span></span><span>Restore</span></button>`}).join(''):'<p class="note">The first one is made the next time you practice while connected.</p>'}
    <p class="slab">Daily backups on this phone</p>${loc.map(k=>{let x={};try{x=JSON.parse(localStorage.getItem(k))}catch(e){}return`<button class="row-link" data-restore="lc:${esc(k)}"><span class="rt"><b>${esc(k.slice((KEY+'.day.').length))}</b><span>${x.xp||0} points · ${Object.keys(x.srs||{}).length} words practiced</span></span><span>Restore</span></button>`}).join('')||'<p class="note">None yet.</p>'}`);
@@ -4173,7 +4187,7 @@ function renderView(){
   if(view==='frases')renderPhr();
   if(view==='learn'){renderLearn();const mb=document.getElementById('misBox');if(mb)mb.innerHTML=misHTML();const cb=document.getElementById('cqBox');if(cb)cb.innerHTML=cqHTML()}
   if(view==='mis')renderMissions();
-  if(view==='home'){walkHero();document.getElementById('dqCard').innerHTML=dqHTML();const rc=document.getElementById('resumeCard');if(rc)rc.innerHTML=resumeHTML();const pc=document.getElementById('planCard');if(pc)pc.innerHTML=planHTML()}
+  if(view==='home'){walkHero();document.getElementById('dqCard').innerHTML=dqHTML();const rc=document.getElementById('resumeCard');if(rc)rc.innerHTML=syncCardHTML()+resumeHTML();const pc=document.getElementById('planCard');if(pc)pc.innerHTML=planHTML()}
   if(view==='home'&&document.getElementById('misCard')){const nx=nextMission(),n=missionsDone(),rk=rankOf(n);document.getElementById('misCard').innerHTML=`<span><span style="font-size:13px;font-weight:700;color:var(--band)">${esc(rk[1])} · ${n}/${MISSIONS.length} done</span><b>${nx?''+esc(TN[nx.split(':')[0]][0])+' · '+esc(MTYPE[nx.split(':')[1]][0]):'All done!'}</b><span>${nx?Math.min(mState(nx).ok,MGOAL)+'/'+MGOAL+' correct · tap to play':'Replay missions for more stars'}</span></span><span aria-hidden="true" style="font-size:24px">→</span>`}
   if(view==='repaso')renderStudy();
   if(view==='prog'){
@@ -5144,6 +5158,10 @@ document.addEventListener('click',e=>{
   if(a==='quit')return quit();
   if(a==='resume'){resumeSession();return}
   if(a==='backups'){backupsSheet();return}
+  if(a==='copyprog'){copyProgress();return}
+  if(a==='pasteprog'){pasteProgress();return}
+  if(a==='pastego'){pasteGo((document.getElementById('pastebox')||{}).value);return}
+  if(a==='pasteclip'){(async()=>{try{const t=await navigator.clipboard.readText();const b=document.getElementById('pastebox');if(b)b.value=t;if(t)pasteGo(t)}catch(e){toast('Clipboard not available here','Press and hold in the box and tap Paste.')}})();return}
   if(a==='dlbackup'){downloadBackup();return}
   if(a==='savenow'){if(dbRef){dbOK=true;push();backupToday(true)}toast('Saving…','');return}
   if(a==='keepgo'){R=null;resumeSession();return}
