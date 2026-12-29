@@ -52,7 +52,7 @@ svg.rv{display:block;width:100%;height:100%}
 .card.ccard{padding:16px!important}.play.p3{grid-template-columns:repeat(3,1fr)}.play.p3 .ptile{padding:12px 10px;min-height:0}.play.p3 .ptile b{font-size:15px}.play.p3 .ptile span:not(.pi){font-size:12px}.ckrow{display:flex;justify-content:space-between;align-items:center}.ck{font-size:13px;font-weight:700;color:var(--band);margin:0}.ccard h3{font-size:21px;margin:8px 0 2px}.cc{color:var(--mut);font-size:15px;margin:0 0 12px}
 .ccard .pbarc{margin-top:8px}.cbig{width:100%;min-height:52px}.cfo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.cfo b{display:block;font-size:14.5px;margin-bottom:6px}
 .cdots{display:inline-flex;gap:4px;flex-wrap:wrap}.cdots i{font-style:normal;font-size:11.5px;font-weight:700;min-width:22px;height:22px;padding:0 6px;border-radius:99px;display:grid;place-items:center;background:var(--bg);color:var(--mut);box-shadow:inset 0 0 0 1.5px var(--line)}.cdots i.on{background:#34c759;color:#fff;box-shadow:none}
-.gltabs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.gltab{border-collapse:collapse;font-size:16px;min-width:150px;flex:1;background:var(--bg);border-radius:12px;overflow:hidden}.gltab caption{font-weight:700;text-align:left;padding:0 0 4px;font-size:15px}.gltab caption span{font-weight:400;color:var(--mut);font-size:13px}.gltab th{font-weight:500;color:var(--mut);text-align:left;padding:6px 10px;font-size:13px;width:44%}.gltab td{padding:6px 10px;font-size:17px}.gltab tr+tr{border-top:1px solid var(--line)}.gltab .gle{color:var(--acc)}.gltab .glb{background:rgba(10,132,255,.14);font-weight:800;color:var(--acc)}.gltab .glh{color:var(--line)}.gltab .glrow th{color:var(--acc);font-weight:700}.lesb .gle{color:var(--acc)}.glwhy{margin:8px 0 0;padding-left:18px}.glwhy li{margin:6px 0;line-height:1.45}
+.gltabs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.gltab{border-collapse:collapse;font-size:16px;min-width:150px;flex:1;background:var(--bg);border-radius:12px;overflow:hidden}.gltab caption{font-weight:700;text-align:left;padding:0 0 4px;font-size:15px}.gltab caption span{font-weight:400;color:var(--mut);font-size:13px}.gltab th{font-weight:500;color:var(--mut);text-align:left;padding:6px 10px;font-size:13px;width:44%}.gltab td{padding:6px 10px;font-size:17px}.gltab tr+tr{border-top:1px solid var(--line)}.gltab .gle{color:var(--acc)}.gltab .glb{background:rgba(10,132,255,.14);font-weight:800;color:var(--acc)}.gltab .glh{color:var(--line)}.qcard .gltab th,.qcard .gltab td{padding:4px 10px}.qcard .gltab td{font-size:16px}.qcard .gltab caption{display:none}.qcard .gltab{margin-top:2px}.gltab .glrow th{color:var(--acc);font-weight:700}.lesb .gle{color:var(--acc)}.glwhy{margin:8px 0 0;padding-left:18px}.glwhy li{margin:6px 0;line-height:1.45}
 .csteps{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:8px 0 4px}.csteps i{font-style:normal;font-size:12.5px;font-weight:700;height:26px;padding:0 10px;border-radius:99px;display:inline-flex;align-items:center;background:var(--bg);color:var(--mut);box-shadow:inset 0 0 0 1.5px var(--line)}.csteps i.on{background:#34c759;color:#fff;box-shadow:none}.csteps i.cur{background:var(--acc);color:#fff;box-shadow:none}.csteps b{color:var(--mut);font-weight:400}.unitc.cur{box-shadow:0 0 0 2px var(--acc)}
 .unitc .cdots{margin-top:10px}.ubest{display:block;margin-top:6px;color:var(--mut)}
 .pmore{margin-top:14px}.pmore summary{font-size:17px;font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--acc)}
@@ -3584,6 +3584,10 @@ function headHTML(){
 const itKey=q=>q&&(q.rel||(q.item&&(q.item.id||nk(q.item.es||'')))||'');
 /* a word or phrase you've answered right shows at most twice per session (a third only if you missed it) */
 function dropOverRepeats(){if(!R||R.kind==='blitz'||!R.q)return;R.seenC=R.seenC||{};while(R.i<R.q.length){const q=R.q[R.i],k=itKey(q);if(!q||q.type==='lesson'||q.retry||!k)break;const c=R.seenC[k];if(c&&!c.miss&&c.n>=2){R.q.splice(R.i,1);continue}break}}
+/* with the keyboard open, show the top of the question and keep the answer box just above the keyboard */
+function keepQVisible(inp){const fit=()=>{try{const qc=runIn&&runIn.querySelector('.qcard');if(!qc||!inp||!inp.isConnected)return;const vv=window.visualViewport,vh=vv?vv.height:innerHeight,y0=scrollY;
+    const top=qc.getBoundingClientRect().top+y0-8,ib=inp.getBoundingClientRect().bottom+y0+8;let target=top;if(ib-target>vh)target=ib-vh;window.scrollTo({top:Math.max(0,target),behavior:'auto'})}catch(e){}};
+  fit();[80,250,450].forEach(t=>setTimeout(fit,t));if(window.visualViewport){const on=()=>fit();visualViewport.addEventListener('resize',on);setTimeout(()=>visualViewport.removeEventListener('resize',on),1200)}}
 function render(){
   if(!R)return;dropOverRepeats();
   if(R.kind!=='blitz'&&R.i>=R.q.length)return finish();
@@ -3627,7 +3631,7 @@ function render(){
   runIn.innerHTML=h;injectHint(q);
   if(['listen','ldict','lmean'].includes(q.kind)||(q.type==='scen'&&q.audio))say(q.type==='scen'?q.s.turns[q.i].c:q.speak);
   if(q.kind==='speak'&&DICT&&speakAuto&&!dictOn){const mb=document.getElementById('micBtn');if(mb)setTimeout(()=>toggleMic(mb),350)}
-  const ti=document.getElementById('typ');if(ti)ti.focus();
+  const ti=document.getElementById('typ');if(ti){try{ti.focus({preventScroll:true})}catch(e){ti.focus()}keepQVisible(ti)}
 }
 /* ---- recall first: hide the choices until you've tried ---- */
 const RTYPE=['es2en','en2es','listen','ctxm','gram','ctx','drill','fix','swap','tf0'],RTHINK=['idt','place','pat','tq'],ENANS=['es2en','listen','ctxm'];
