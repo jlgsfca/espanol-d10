@@ -2165,7 +2165,10 @@ const stamp=e=>Math.max(e&&e.at||0,e&&e.done||0,e&&e.due||0,e&&e.t||0);
 function mergeS(A,B){if(!A)return B;if(!B)return A;const aNew=(A.at||0)>=(B.at||0),N=aNew?A:B,O=aNew?B:A;
   const M=mergeVal(A,B,aNew);
   // settings: the newer copy wins
-  for(const k of['goal','rate','why','recall','start','resume'])if(N[k]!==undefined)M[k]=N[k];
+  for(const k of['goal','rate','why','recall','start'])if(N[k]!==undefined)M[k]=N[k];
+  /* open quiz: keep the one touched most recently on either device, unless a quiz was finished or dropped after it */
+  {const ra=A.resume&&A.resume.q?A.resume:null,rb=B.resume&&B.resume.q?B.resume:null,end=Math.max(A.resumeEnd||0,B.resumeEnd||0);
+   const r=[ra,rb].filter(Boolean).sort((x,y)=>(y.at||0)-(x.at||0))[0]||null;M.resume=r&&(r.at||0)>end?r:null;M.resumeEnd=end||undefined}
   M.last=[A.last||'',B.last||''].sort().pop();
   const da=A.day||{},db=B.day||{};M.day=da.d===db.d?{d:da.d,xp:Math.max(da.xp||0,db.xp||0)}:((da.d||'')>(db.d||'')?da:db);
   // spaced repetition: keep the card that has been seen more
@@ -3560,7 +3563,7 @@ function timeUp(){R.timeUp=true;clearInterval(timer);try{if(TTS)TTS.stop()}catch
   runIn.querySelectorAll('.opt').forEach(b=>b.disabled=true);const ti=document.getElementById('typ');if(ti)ti.disabled=true;R.locked=true;
   const bar=document.createElement('div');bar.className='reviewbar';bar.innerHTML=`<span>Time's up! Review with ← or add tips, then see your results.</span><button class="btn small" data-act="results">See results</button>`;
   const top=runIn.querySelector('.rtop');if(top)top.after(bar);else runIn.prepend(bar)}
-function keepSession(){if(!R||R.kind==='blitz'||R.done||!R.q||!R.q.length)return;const i=R.i+(R.locked&&R.back==null?1:0);if(i>=R.q.length){S.resume=null;return}
+function keepSession(){if(!R||R.kind==='blitz'||R.done||!R.q||!R.q.length)return;const i=R.i+(R.locked&&R.back==null?1:0);if(i>=R.q.length){S.resume=null;S.resumeEnd=Date.now();return}
   try{S.resume={kind:R.kind,unit:R.unit||null,ustep:R.ustep||null,unitTest:!!R.unitTest,title:R.title||'',levelQuiz:R.levelQuiz||null,mission:R.mission||null,tg:R.tg||null,i,ok:R.ok,n:R.n,xp:R.xp,combo:R.combo,bestC:R.bestC,miss:R.miss||[],t0:R.t0,q:JSON.parse(JSON.stringify(R.q)),at:Date.now()};S.resume.q.forEach(x=>{if(x&&x.type==='scen'&&x.i==null)x.i=0})}catch(e){S.resume=null}}
 function resumeSession(){const r=S.resume;if(!r||!r.q)return;start(r.kind,r.q,{title:r.title,levelQuiz:r.levelQuiz,mission:r.mission});Object.assign(R,{i:r.i,ok:r.ok||0,n:r.n||0,xp:r.xp||0,combo:r.combo||0,bestC:r.bestC||0,miss:r.miss||[],t0:r.t0||Date.now(),tg:r.tg||null});
   let un=r.unit;if(!un){const m=/^Unit \d+ · (.+)$/.exec(r.title||'');const cu=m&&COURSE.find(x=>x.t===m[1]);if(cu){un=cu.id;r.ustep=r.ustep||'lesson'}}if(un){R.unit=un;R.ustep=r.ustep||'lesson';R.unitTest=!!r.unitTest}render()}
@@ -4003,7 +4006,7 @@ function fwd(){if(!R||R.back==null)return;
   if(c&&c.locked){runIn.innerHTML=c.html;R.cur=c.q;R.saveList=c.saveList;R.locked=true}else render();
   runEl.scrollTop=0}
 function finish(){
-  if(!R||R.done)return;R.done=true;S.resume=null;clearInterval(timer);
+  if(!R||R.done)return;R.done=true;S.resume=null;S.resumeEnd=Date.now();clearInterval(timer);
   let rec=false;if(R.kind==='blitz'&&R.ok>S.best){S.best=R.ok;rec=true}
   const mHTML=R.mission?missionEnd(R.mission):'';const unitEndHTML=R.unit?unitEnd():courseCredit();
   try{const pl=planToday();if(R.unit&&R.ustep!=='test'&&R.ok/Math.max(1,R.n)>=.75)pl.unit=1;if(['quick','flight','mistakes'].includes(lastStart.act))pl.rev=1;if(R.story)pl.read=1;}catch(e){}
@@ -5366,7 +5369,7 @@ document.addEventListener('click',e=>{
   if(a==='savenow'){if(dbRef){dbOK=true;push();backupToday(true)}toast('Saving…','');return}
   if(a==='keepgo'){R=null;resumeSession();return}
   if(a==='qsave'){const card=t.closest('.qhead');let box=document.getElementById('qsavebox');if(box){box.remove();return}box=document.createElement('div');box.id='qsavebox';box.innerHTML=saveHTML(promptSaveList(R.cur),true);card.insertAdjacentElement('afterend',box);return}
-  if(a==='dropresume'){S.resume=null;save();renderAll();return}
+  if(a==='dropresume'){S.resume=null;S.resumeEnd=Date.now();save();renderAll();return}
   if(a==='next'){if(R){if(R.back!=null)return fwd();record();R.i++;render()}return}
   if(a==='back'){goBack();return}
   if(a==='fwd'){fwd();return}
